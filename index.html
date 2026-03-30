@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SENTRY AI — Theft Detection System</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ══════════════════════════════════════════
+   ROOT & RESET
+══════════════════════════════════════════ */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --black: #080a0c;
+            --deep: #0d1117;
+            --panel: #111820;
+            --border: #1e2d3d;
+            --muted: #2a3a4a;
+            --text: #c8d8e8;
+            --dim: #5a7080;
+            --red: #ff2244;
+            --red-glow: #ff224455;
+            --amber: #ffaa00;
+            --green: #00ff88;
+            --cyan: #00d4ff;
+            --cyan-glow: #00d4ff33;
+            --mono: 'Share Tech Mono', monospace;
+            --display: 'Bebas Neue', sans-serif;
+            --body: 'DM Sans', sans-serif;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--black);
+            color: var(--text);
+            font-family: var(--body);
+            font-size: 15px;
+            overflow-x: hidden;
+            cursor: crosshair;
+        }
+
+        /* scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--deep);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--red);
+            border-radius: 2px;
+        }
+
+        /* ══════════════════════════════════════════
+   NOISE OVERLAY
+══════════════════════════════════════════ */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.4;
+        }
+
+        /* scanlines */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 0, 0, 0.07) 2px,
+                    rgba(0, 0, 0, 0.07) 4px);
+            pointer-events: none;
+            z-index: 9998;
+        }
+
+        /* ══════════════════════════════════════════
+   UTILITIES
+══════════════════════════════════════════ */
+        .mono {
+            font-family: var(--mono);
+        }
+
+        .display {
+            font-family: var(--display);
+            letter-spacing: 0.04em;
+        }
+
+        .red {
+            color: var(--red);
+        }
+
+        .amber {
+            color: var(--amber);
+        }
+
+        .green {
+            color: var(--green);
+        }
+
+        .cyan {
+            color: var(--cyan);
+        }
+
+        .dim {
+            color: var(--dim);
+        }
+
+        .tag {
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border: 1px solid currentColor;
+            display: inline-block;
+        }
+
+        /* ══════════════════════════════════════════
+   TOPBAR
+══════════════════════════════════════════ */
+        #topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 48px;
+            background: rgba(8, 10, 12, 0.95);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 28px;
+            z-index: 1000;
+            backdrop-filter: blur(12px);
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-dot {
+            width: 10px;
+            height: 10px;
+            background: var(--red);
+            border-radius: 50%;
+            animation: pulse-red 1.4s infinite;
+        }
+
+        .logo-text {
+            font-family: var(--display);
+            font-size: 20px;
+            letter-spacing: 0.12em;
+            color: #fff;
+        }
+
+        .logo-text span {
+            color: var(--red);
+        }
+
+        .topbar-center {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+            letter-spacing: 0.1em;
+        }
+
+        #live-clock {
+            color: var(--cyan);
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.08em;
+        }
+
+        /* ══════════════════════════════════════════
+   HERO
+══════════════════════════════════════════ */
+        #hero {
+            min-height: 100vh;
+            padding-top: 48px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: center;
+            gap: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* big grid background */
+        #hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 48px 48px;
+            opacity: 0.3;
+            animation: grid-move 20s linear infinite;
+        }
+
+        @keyframes grid-move {
+            from {
+                background-position: 0 0;
+            }
+
+            to {
+                background-position: 48px 48px;
+            }
+        }
+
+        .hero-left {
+            padding: 80px 60px 80px 80px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-eyebrow {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 24px;
+            animation: fade-up 0.6s ease both;
+        }
+
+        .hero-title {
+            font-family: var(--display);
+            font-size: clamp(56px, 7vw, 100px);
+            line-height: 0.92;
+            color: #fff;
+            margin-bottom: 28px;
+            animation: fade-up 0.7s 0.1s ease both;
+        }
+
+        .hero-title .accent {
+            color: var(--red);
+            display: block;
+            text-shadow: 0 0 40px var(--red-glow);
+        }
+
+        .hero-sub {
+            font-size: 16px;
+            color: var(--dim);
+            line-height: 1.7;
+            max-width: 440px;
+            margin-bottom: 40px;
+            animation: fade-up 0.7s 0.2s ease both;
+        }
+
+        .hero-sub strong {
+            color: var(--text);
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            animation: fade-up 0.7s 0.3s ease both;
+        }
+
+        .btn-primary {
+            background: var(--red);
+            color: #fff;
+            border: none;
+            padding: 14px 32px;
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.15s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateX(-100%);
+            transition: transform 0.3s;
+        }
+
+        .btn-primary:hover::before {
+            transform: translateX(0);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px var(--red-glow);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--cyan);
+            border: 1px solid var(--cyan);
+            padding: 13px 28px;
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
+        }
+
+        .btn-secondary:hover {
+            background: var(--cyan-glow);
+            box-shadow: 0 0 20px var(--cyan-glow);
+            transform: translateY(-2px);
+        }
+
+        /* ── HERO RIGHT — fake camera feed ── */
+        .hero-right {
+            height: 100vh;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 80px 60px 20px;
+        }
+
+        .camera-card {
+            width: 100%;
+            max-width: 520px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .camera-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(0, 212, 255, 0.03) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .cam-header {
+            background: var(--deep);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+        }
+
+        .cam-header .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--red);
+        }
+
+        .cam-header .live-badge::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            background: var(--red);
+            border-radius: 50%;
+            animation: pulse-red 1s infinite;
+        }
+
+        /* fake video frame */
+        .cam-feed {
+            aspect-ratio: 16/10;
+            background: #060a0e;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* fake person silhouette */
+        .cam-feed::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 30%;
+            width: 80px;
+            height: 200px;
+            background: linear-gradient(to top, #1a2530, transparent);
+            border-radius: 40% 40% 0 0;
+            opacity: 0.5;
+        }
+
+        /* detection box animation */
+        .det-box {
+            position: absolute;
+            border: 2px solid var(--green);
+            animation: det-appear 3s 1s infinite;
+        }
+
+        .det-box.person {
+            top: 15%;
+            left: 28%;
+            width: 90px;
+            height: 200px;
+            border-color: var(--green);
+        }
+
+        .det-box.item {
+            top: 42%;
+            left: 38%;
+            width: 36px;
+            height: 36px;
+            border-color: var(--amber);
+            animation: det-appear 3s 2s infinite;
+        }
+
+        .det-box.concealed {
+            top: 55%;
+            left: 34%;
+            width: 52px;
+            height: 30px;
+            border-color: var(--red);
+            animation: det-appear 3s 3.5s infinite;
+            box-shadow: 0 0 12px var(--red-glow);
+        }
+
+        .det-label {
+            position: absolute;
+            top: -20px;
+            left: 0;
+            font-family: var(--mono);
+            font-size: 9px;
+            background: currentColor;
+            padding: 1px 5px;
+            color: #000;
+            white-space: nowrap;
+        }
+
+        /* cross-hair overlay */
+        .crosshair-h,
+        .crosshair-v {
+            position: absolute;
+            background: rgba(0, 212, 255, 0.08);
+        }
+
+        .crosshair-h {
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 1px;
+        }
+
+        .crosshair-v {
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 1px;
+        }
+
+        /* corner brackets */
+        .cam-feed .corner {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-color: var(--cyan);
+            border-style: solid;
+            opacity: 0.4;
+        }
+
+        .cam-feed .corner.tl {
+            top: 8px;
+            left: 8px;
+            border-width: 2px 0 0 2px;
+        }
+
+        .cam-feed .corner.tr {
+            top: 8px;
+            right: 8px;
+            border-width: 2px 2px 0 0;
+        }
+
+        .cam-feed .corner.bl {
+            bottom: 8px;
+            left: 8px;
+            border-width: 0 0 2px 2px;
+        }
+
+        .cam-feed .corner.br {
+            bottom: 8px;
+            right: 8px;
+            border-width: 0 2px 2px 0;
+        }
+
+        /* scan line sweep */
+        .scan-sweep {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            opacity: 0.5;
+            animation: scan 3s linear infinite;
+        }
+
+        @keyframes scan {
+            from {
+                top: 0;
+            }
+
+            to {
+                top: 100%;
+            }
+        }
+
+        /* alert flash */
+        .cam-alert-flash {
+            position: absolute;
+            inset: 0;
+            border: 3px solid var(--red);
+            animation: alert-flash 4s 3s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes alert-flash {
+
+            0%,
+            100% {
+                opacity: 0;
+            }
+
+            50% {
+                opacity: 1;
+                box-shadow: inset 0 0 40px var(--red-glow);
+            }
+        }
+
+        .cam-footer {
+            background: var(--deep);
+            border-top: 1px solid var(--border);
+            padding: 10px 16px;
+            display: flex;
+            gap: 24px;
+        }
+
+        .stat-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+        }
+
+        .stat-pill .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        /* ══════════════════════════════════════════
+   SECTION SHARED
+══════════════════════════════════════════ */
+        section {
+            padding: 100px 80px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--red);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-label::before {
+            content: '';
+            display: inline-block;
+            width: 24px;
+            height: 1px;
+            background: var(--red);
+        }
+
+        .section-title {
+            font-family: var(--display);
+            font-size: clamp(36px, 5vw, 64px);
+            color: #fff;
+            line-height: 1;
+            margin-bottom: 16px;
+        }
+
+        /* ══════════════════════════════════════════
+   HOW IT WORKS — STATE MACHINE
+══════════════════════════════════════════ */
+        #how {
+            border-top: 1px solid var(--border);
+            position: relative;
+        }
+
+        .state-machine {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin-top: 60px;
+            flex-wrap: wrap;
+        }
+
+        .state-node {
+            flex: 1;
+            min-width: 200px;
+            padding: 28px 24px;
+            border: 1px solid var(--border);
+            position: relative;
+            background: var(--panel);
+            transition: border-color 0.3s, transform 0.3s;
+            cursor: default;
+        }
+
+        .state-node:hover {
+            transform: translateY(-4px);
+        }
+
+        .state-node.idle {
+            border-top: 3px solid var(--green);
+        }
+
+        .state-node.holding {
+            border-top: 3px solid var(--amber);
+        }
+
+        .state-node.conceal {
+            border-top: 3px solid var(--red);
+            box-shadow: 0 0 30px rgba(255, 34, 68, 0.12);
+        }
+
+        .state-node:hover.idle {
+            border-color: var(--green);
+        }
+
+        .state-node:hover.holding {
+            border-color: var(--amber);
+        }
+
+        .state-node:hover.conceal {
+            border-color: var(--red);
+        }
+
+        .state-num {
+            font-family: var(--display);
+            font-size: 52px;
+            line-height: 1;
+            margin-bottom: 8px;
+            opacity: 0.15;
+            position: absolute;
+            top: 10px;
+            right: 16px;
+        }
+
+        .state-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+        }
+
+        .state-name {
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .state-idle .state-name {
+            color: var(--green);
+        }
+
+        .state-holding .state-name {
+            color: var(--amber);
+        }
+
+        .state-conceal .state-name {
+            color: var(--red);
+        }
+
+        .state-node p {
+            font-size: 13px;
+            color: var(--dim);
+            line-height: 1.6;
+        }
+
+        .arrow {
+            font-family: var(--mono);
+            font-size: 22px;
+            color: var(--border);
+            padding: 0 4px;
+            flex-shrink: 0;
+            align-self: center;
+        }
+
+        /* ══════════════════════════════════════════
+   FEATURES GRID
+══════════════════════════════════════════ */
+        #features {
+            border-top: 1px solid var(--border);
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1px;
+            background: var(--border);
+            margin-top: 60px;
+            border: 1px solid var(--border);
+        }
+
+        .feat-card {
+            background: var(--panel);
+            padding: 36px 32px;
+            position: relative;
+            overflow: hidden;
+            transition: background 0.2s;
+        }
+
+        .feat-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--red), transparent);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s;
+        }
+
+        .feat-card:hover {
+            background: #141d26;
+        }
+
+        .feat-card:hover::after {
+            transform: scaleX(1);
+        }
+
+        .feat-icon {
+            width: 44px;
+            height: 44px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .feat-card:hover .feat-icon {
+            border-color: var(--red);
+            box-shadow: 0 0 16px var(--red-glow);
+        }
+
+        .feat-title {
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text);
+            margin-bottom: 10px;
+        }
+
+        .feat-desc {
+            font-size: 13px;
+            color: var(--dim);
+            line-height: 1.65;
+        }
+
+        /* ══════════════════════════════════════════
+   SETUP / CODE SECTION
+══════════════════════════════════════════ */
+        #setup {
+            border-top: 1px solid var(--border);
+        }
+
+        .setup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-top: 60px;
+            align-items: start;
+        }
+
+        .code-block {
+            background: var(--deep);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+
+        .code-header {
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .code-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .code-dots span {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .code-dots .d1 {
+            background: #ff5f57;
+        }
+
+        .code-dots .d2 {
+            background: #febc2e;
+        }
+
+        .code-dots .d3 {
+            background: #28c840;
+        }
+
+        .code-title {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+            letter-spacing: 0.08em;
+        }
+
+        pre {
+            padding: 24px 20px;
+            font-family: var(--mono);
+            font-size: 12.5px;
+            line-height: 1.8;
+            overflow-x: auto;
+            color: var(--text);
+        }
+
+        .kw {
+            color: #ff7b93;
+        }
+
+        .st {
+            color: #98e06a;
+        }
+
+        .cm {
+            color: #445566;
+            font-style: italic;
+        }
+
+        .fn {
+            color: #79d4fd;
+        }
+
+        .nm {
+            color: #ffcc66;
+        }
+
+        .op {
+            color: var(--dim);
+        }
+
+        /* packages list */
+        .pkg-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .pkg-item {
+            background: var(--deep);
+            border: 1px solid var(--border);
+            padding: 16px 20px;
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .pkg-item:hover {
+            border-color: var(--cyan);
+        }
+
+        .pkg-badge {
+            font-family: var(--mono);
+            font-size: 11px;
+            background: var(--muted);
+            color: var(--cyan);
+            padding: 3px 8px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .pkg-info strong {
+            display: block;
+            font-size: 13px;
+            color: var(--text);
+            margin-bottom: 3px;
+            font-family: var(--mono);
+        }
+
+        .pkg-info small {
+            font-size: 12px;
+            color: var(--dim);
+        }
+
+        /* ══════════════════════════════════════════
+   TELEGRAM SECTION
+══════════════════════════════════════════ */
+        #telegram {
+            border-top: 1px solid var(--border);
+        }
+
+        .telegram-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: center;
+            margin-top: 60px;
+        }
+
+        /* fake phone mockup */
+        .phone-wrap {
+            display: flex;
+            justify-content: center;
+        }
+
+        .phone {
+            width: 260px;
+            background: #111;
+            border: 2px solid #222;
+            border-radius: 32px;
+            overflow: hidden;
+            padding: 16px 0 24px;
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.8), 0 0 0 1px #1a1a1a;
+            position: relative;
+        }
+
+        .phone-notch {
+            width: 80px;
+            height: 14px;
+            background: #000;
+            border-radius: 0 0 12px 12px;
+            margin: 0 auto 16px;
+        }
+
+        .phone-screen {
+            background: #0f0f0f;
+            margin: 0 10px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .tg-topbar {
+            background: #1a1a2e;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tg-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #0088cc, #00b4d8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .tg-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .tg-status {
+            font-size: 10px;
+            color: #5bc8af;
+        }
+
+        .tg-messages {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .tg-msg {
+            background: #1e2a3a;
+            border-radius: 0 10px 10px 10px;
+            padding: 10px 12px;
+            max-width: 90%;
+            animation: msg-pop 0.4s ease both;
+        }
+
+        .tg-msg.alert {
+            border-left: 3px solid var(--red);
+        }
+
+        .tg-msg.img {
+            border-left: 3px solid var(--amber);
+        }
+
+        .tg-msg .msg-title {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--red);
+            margin-bottom: 4px;
+        }
+
+        .tg-msg .msg-body {
+            font-size: 10px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+
+        .tg-msg .msg-time {
+            font-size: 9px;
+            color: #444;
+            text-align: right;
+            margin-top: 4px;
+        }
+
+        /* fake image placeholder */
+        .tg-img-preview {
+            background: linear-gradient(135deg, #1a2030 0%, #0d1520 100%);
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 6px;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .tg-img-preview::after {
+            content: '⚠';
+            position: absolute;
+            top: 4px;
+            right: 6px;
+            font-size: 14px;
+        }
+
+        @keyframes msg-pop {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* telegram steps */
+        .tg-steps {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .tg-step {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .step-num {
+            width: 32px;
+            height: 32px;
+            border: 1px solid var(--red);
+            color: var(--red);
+            font-family: var(--mono);
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .step-content strong {
+            display: block;
+            font-size: 14px;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .step-content p {
+            font-size: 13px;
+            color: var(--dim);
+            line-height: 1.5;
+        }
+
+        .step-content code {
+            font-family: var(--mono);
+            font-size: 12px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            padding: 1px 6px;
+            color: var(--cyan);
+        }
+
+        /* ══════════════════════════════════════════
+   FOOTER
+══════════════════════════════════════════ */
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 32px 80px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .footer-logo {
+            font-family: var(--display);
+            font-size: 22px;
+            letter-spacing: 0.1em;
+            color: #fff;
+        }
+
+        .footer-logo span {
+            color: var(--red);
+        }
+
+        footer p {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--dim);
+        }
+
+        /* ══════════════════════════════════════════
+   ANIMATIONS
+══════════════════════════════════════════ */
+        @keyframes fade-up {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        @keyframes pulse-red {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 0 var(--red-glow);
+            }
+
+            50% {
+                box-shadow: 0 0 0 6px transparent;
+            }
+        }
+
+        /* scroll reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.7s ease, transform 0.7s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: none;
+        }
+
+        /* ══════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════ */
+        @media (max-width: 960px) {
+            #hero {
+                grid-template-columns: 1fr;
+            }
+
+            .hero-right {
+                display: none;
+            }
+
+            .hero-left {
+                padding: 60px 28px;
+            }
+
+            section {
+                padding: 60px 28px;
+            }
+
+            .setup-grid,
+            .telegram-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .state-machine {
+                flex-direction: column;
+            }
+
+            .arrow {
+                transform: rotate(90deg);
+            }
+
+            footer {
+                padding: 28px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ─── TOPBAR ─── -->
+    <header id="topbar">
+        <div class="topbar-left">
+            <div class="logo-dot"></div>
+            <div class="logo-text">SENTRY<span>AI</span></div>
+            <span class="tag dim">v2.0</span>
+        </div>
+        <div class="topbar-center">GROCERY THEFT DETECTION SYSTEM</div>
+        <div id="live-clock">—</div>
+    </header>
+
+    <!-- ─── HERO ─── -->
+    <section id="hero" style="padding:0; max-width:100%; margin:0;">
+        <div class="hero-left">
+            <div class="hero-eyebrow">
+                <span class="tag red">Live Monitoring</span>
+                <span class="mono dim" style="font-size:11px;">YOLOv8-Pose + Object Detection</span>
+            </div>
+
+            <h1 class="hero-title">
+                DETECT.
+                <span class="accent">ALERT.</span>
+                PROTECT.
+            </h1>
+
+            <p class="hero-sub">
+                AI-powered concealment detection for grocery stores.
+                Tracks <strong>wrist-to-pocket behaviour</strong> in real time
+                and fires instant <strong>Telegram alerts</strong> with snapshots
+                the moment theft is detected.
+            </p>
+
+            <div class="hero-actions">
+                <a href="#setup" class="btn-primary">▶ Get Started</a>
+                <a href="#how" class="btn-secondary">How It Works</a>
+            </div>
+        </div>
+
+        <div class="hero-right">
+            <div class="camera-card">
+                <div class="cam-header">
+                    <span>CAM-01 / AISLE-3 / GROCERY</span>
+                    <span class="live-badge">LIVE</span>
+                </div>
+
+                <div class="cam-feed">
+                    <div class="crosshair-h"></div>
+                    <div class="crosshair-v"></div>
+                    <div class="scan-sweep"></div>
+
+                    <div class="corner tl"></div>
+                    <div class="corner tr"></div>
+                    <div class="corner bl"></div>
+                    <div class="corner br"></div>
+
+                    <!-- detection boxes -->
+                    <div class="det-box person">
+                        <span class="det-label" style="color:#000">PERSON 0.89</span>
+                    </div>
+                    <div class="det-box item">
+                        <span class="det-label" style="color:#000;background:#ffaa00">BOTTLE 0.77</span>
+                    </div>
+                    <div class="det-box concealed">
+                        <span class="det-label" style="color:#fff;background:#ff2244">CONCEALED ⚠</span>
+                    </div>
+
+                    <div class="cam-alert-flash"></div>
+                </div>
+
+                <div class="cam-footer">
+                    <div class="stat-pill">
+                        <div class="dot" style="background:var(--green)"></div>
+                        <span>Persons: <span class="green">1</span></span>
+                    </div>
+                    <div class="stat-pill">
+                        <div class="dot" style="background:var(--amber)"></div>
+                        <span>Items: <span class="amber">1</span></span>
+                    </div>
+                    <div class="stat-pill">
+                        <div class="dot" style="background:var(--red)"></div>
+                        <span>State: <span class="red">CONCEALED</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── HOW IT WORKS ─── -->
+    <section id="how">
+        <div class="section-label">Detection Logic</div>
+        <h2 class="section-title">THE STATE MACHINE</h2>
+        <p style="color:var(--dim); max-width:560px; font-size:14px; line-height:1.7;">
+            Each tracked person moves through three states. An alert fires only when
+            a held item vanishes inside the body/pocket zone — reducing false positives.
+        </p>
+
+        <div class="state-machine reveal">
+            <div class="state-node idle state-idle">
+                <div class="state-num">01</div>
+                <div class="state-icon">🟢</div>
+                <div class="state-name">IDLE</div>
+                <p>Person is in the aisle. No item detected near wrists. Normal browsing behaviour.</p>
+            </div>
+
+            <div class="arrow">→</div>
+
+            <div class="state-node holding state-holding">
+                <div class="state-num">02</div>
+                <div class="state-icon">🟠</div>
+                <div class="state-name">HOLDING</div>
+                <p>Product detected within 120 px of wrist keypoint. Person is actively gripping an item.</p>
+            </div>
+
+            <div class="arrow">→</div>
+
+            <div class="state-node conceal state-conceal">
+                <div class="state-num">03</div>
+                <div class="state-icon">🔴</div>
+                <div class="state-name">CONCEALED</div>
+                <p>Item disappears inside lower-body zone (pocket area) or vanishes for 12+ frames.
+                    <strong class="red"> Telegram alert sent instantly.</strong>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── FEATURES ─── -->
+    <section id="features">
+        <div class="section-label">Capabilities</div>
+        <h2 class="section-title">WHAT'S UNDER THE HOOD</h2>
+
+        <div class="features-grid reveal">
+            <div class="feat-card">
+                <div class="feat-icon">🦴</div>
+                <div class="feat-title">YOLOv8-Pose Tracking</div>
+                <p class="feat-desc">
+                    17-keypoint skeleton extraction tracks wrist positions frame-by-frame
+                    to detect precise hand-to-product interactions.
+                </p>
+            </div>
+            <div class="feat-card">
+                <div class="feat-icon">📦</div>
+                <div class="feat-title">Product Detection</div>
+                <p class="feat-desc">
+                    YOLOv8n identifies 20+ COCO product classes — bottles, cans, food items —
+                    with per-frame confidence filtering.
+                </p>
+            </div>
+            <div class="feat-card">
+                <div class="feat-icon">🔲</div>
+                <div class="feat-title">Pocket Zone Analysis</div>
+                <p class="feat-desc">
+                    Dynamically computes the lower 45 % of each person's bounding box
+                    as the "pocket zone." Any item entering this region triggers escalation.
+                </p>
+            </div>
+            <div class="feat-card">
+                <div class="feat-icon">📡</div>
+                <div class="feat-title">Telegram Instant Alerts</div>
+                <p class="feat-desc">
+                    Fires both a text message and an annotated snapshot photo to your
+                    Telegram bot within seconds of detection.
+                </p>
+            </div>
+            <div class="feat-card">
+                <div class="feat-icon">🆔</div>
+                <div class="feat-title">Multi-Person Tracking</div>
+                <p class="feat-desc">
+                    Separate state machines per Track-ID. Monitors all people in the frame
+                    simultaneously without cross-contamination.
+                </p>
+            </div>
+            <div class="feat-card">
+                <div class="feat-icon">⏱</div>
+                <div class="feat-title">Alert Cooldown</div>
+                <p class="feat-desc">
+                    2-minute per-person cooldown prevents alert spam while still
+                    catching repeat offences.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── SETUP ─── -->
+    <section id="setup">
+        <div class="section-label">Installation</div>
+        <h2 class="section-title">GET RUNNING IN 3 STEPS</h2>
+
+        <div class="setup-grid reveal">
+            <!-- code block -->
+            <div>
+                <div class="code-block">
+                    <div class="code-header">
+                        <div class="code-dots">
+                            <span class="d1"></span>
+                            <span class="d2"></span>
+                            <span class="d3"></span>
+                        </div>
+                        <div class="code-title">terminal</div>
+                    </div>
+                    <pre><span class="cm"># 1. Create virtual environment</span>
+<span class="fn">python</span> -m venv venv
+<span class="fn">venv\Scripts\activate</span>   <span class="cm"># Windows</span>
+
+<span class="cm"># 2. Install dependencies</span>
+<span class="fn">pip install</span> ultralytics opencv-python requests
+
+<span class="cm"># 3. Configure and run</span>
+<span class="kw">set</span> <span class="nm">BOT_TOKEN</span>=<span class="st">"your_token"</span>
+<span class="kw">set</span> <span class="nm">CHAT_ID</span>=<span class="st">"your_chat_id"</span>
+<span class="fn">python</span> theft_detection.py</pre>
+                </div>
+
+                <div class="code-block" style="margin-top:16px;">
+                    <div class="code-header">
+                        <div class="code-dots">
+                            <span class="d1"></span><span class="d2"></span><span class="d3"></span>
+                        </div>
+                        <div class="code-title">theft_detection.py — config section</div>
+                    </div>
+                    <pre><span class="cm"># ── Fill in your credentials ──</span>
+<span class="nm">BOT_TOKEN</span>  <span class="op">=</span> <span class="st">"7123456789:AAFxxxx"</span>
+<span class="nm">CHAT_ID</span>    <span class="op">=</span> <span class="st">"-100123456789"</span>
+
+<span class="cm"># ── Tune to your camera ──</span>
+<span class="nm">WRIST_PROXIMITY_PX</span> <span class="op">=</span> <span class="nm">120</span>
+<span class="nm">CONCEAL_FRAMES</span>     <span class="op">=</span> <span class="nm">12</span>
+<span class="nm">ALERT_COOLDOWN_S</span>   <span class="op">=</span> <span class="nm">120</span></pre>
+                </div>
+            </div>
+
+            <!-- packages list -->
+            <div>
+                <ul class="pkg-list">
+                    <li class="pkg-item">
+                        <span class="pkg-badge">pip</span>
+                        <div class="pkg-info">
+                            <strong>ultralytics</strong>
+                            <small>Provides YOLOv8-Pose (skeleton) and YOLOv8n (objects). Models auto-download on first
+                                run.</small>
+                        </div>
+                    </li>
+                    <li class="pkg-item">
+                        <span class="pkg-badge">pip</span>
+                        <div class="pkg-info">
+                            <strong>opencv-python</strong>
+                            <small>Camera feed capture, bounding-box drawing, keypoint rendering, and snapshot
+                                saving.</small>
+                        </div>
+                    </li>
+                    <li class="pkg-item">
+                        <span class="pkg-badge">pip</span>
+                        <div class="pkg-info">
+                            <strong>requests</strong>
+                            <small>Sends HTTP POST calls to the Telegram Bot API for both text messages and photo
+                                uploads.</small>
+                        </div>
+                    </li>
+                    <li class="pkg-item">
+                        <span class="pkg-badge" style="color:var(--amber)">auto</span>
+                        <div class="pkg-info">
+                            <strong>yolov8n-pose.pt</strong>
+                            <small>Skeleton / pose model — downloads automatically via Ultralytics on first run.</small>
+                        </div>
+                    </li>
+                    <li class="pkg-item">
+                        <span class="pkg-badge" style="color:var(--amber)">auto</span>
+                        <div class="pkg-info">
+                            <strong>yolov8n.pt</strong>
+                            <small>Object detection model — downloads automatically via Ultralytics on first
+                                run.</small>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── TELEGRAM ─── -->
+    <section id="telegram">
+        <div class="section-label">Notifications</div>
+        <h2 class="section-title">TELEGRAM SETUP</h2>
+
+        <div class="telegram-layout reveal">
+            <!-- phone -->
+            <div class="phone-wrap">
+                <div class="phone">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <div class="tg-topbar">
+                            <div class="tg-avatar">🤖</div>
+                            <div>
+                                <div class="tg-name">SentryBot</div>
+                                <div class="tg-status">● online</div>
+                            </div>
+                        </div>
+                        <div class="tg-messages">
+                            <div class="tg-msg alert" style="animation-delay:0.4s">
+                                <div class="msg-title">🚨 THEFT ALERT 🚨</div>
+                                <div class="msg-body">
+                                    Time: 2025-03-12 14:32:07<br>
+                                    Behaviour: Item concealed in pocket.<br>
+                                    Action: Check feed immediately.
+                                </div>
+                                <div class="msg-time">14:32 ✓✓</div>
+                            </div>
+                            <div class="tg-msg img" style="animation-delay:0.8s">
+                                <div class="tg-img-preview">📸</div>
+                                <div class="msg-body">📸 Suspect snapshot</div>
+                                <div class="msg-time">14:32 ✓✓</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- steps -->
+            <div>
+                <ul class="tg-steps">
+                    <li class="tg-step">
+                        <div class="step-num">01</div>
+                        <div class="step-content">
+                            <strong>Create your bot</strong>
+                            <p>Open Telegram, search for <code>@BotFather</code>, send <code>/newbot</code>
+                                and follow the prompts. Copy the <code>BOT_TOKEN</code> it gives you.</p>
+                        </div>
+                    </li>
+                    <li class="tg-step">
+                        <div class="step-num">02</div>
+                        <div class="step-content">
+                            <strong>Get your Chat ID</strong>
+                            <p>Message your new bot once, then open:<br>
+                                <code>api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code><br>
+                                Copy the <code>chat.id</code> field from the JSON response.
+                            </p>
+                        </div>
+                    </li>
+                    <li class="tg-step">
+                        <div class="step-num">03</div>
+                        <div class="step-content">
+                            <strong>Paste into config</strong>
+                            <p>Set <code>BOT_TOKEN</code> and <code>CHAT_ID</code> at the
+                                top of <code>theft_detection.py</code> and run the script.</p>
+                        </div>
+                    </li>
+                    <li class="tg-step">
+                        <div class="step-num">04</div>
+                        <div class="step-content">
+                            <strong>Receive alerts instantly</strong>
+                            <p>Every concealment event sends a text alert + annotated JPEG snapshot
+                                directly to your Telegram chat within seconds.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── FOOTER ─── -->
+    <footer>
+        <div class="footer-logo">SENTRY<span>AI</span></div>
+        <p>Built with YOLOv8 · OpenCV · Python · Telegram API</p>
+        <p class="dim mono" style="font-size:11px;">@SHATRIXZZ · AI Theft Detection System</p>
+    </footer>
+
+    <!-- ─── JS ─── -->
+    <script>
+        /* live clock */
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('live-clock').textContent =
+                now.toLocaleTimeString('en-GB', { hour12: false }) +
+                ' ' + now.toLocaleDateString('en-GB');
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        /* scroll reveal */
+        const reveals = document.querySelectorAll('.reveal');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((e, i) => {
+                if (e.isIntersecting) {
+                    setTimeout(() => e.target.classList.add('visible'), i * 80);
+                    observer.unobserve(e.target);
+                }
+            });
+        }, { threshold: 0.12 });
+        reveals.forEach(el => observer.observe(el));
+
+        /* smooth anchor scroll */
+        document.querySelectorAll('a[href^="#"]').forEach(a => {
+            a.addEventListener('click', e => {
+                e.preventDefault();
+                const target = document.querySelector(a.getAttribute('href'));
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    </script>
+</body>
+
+</html>

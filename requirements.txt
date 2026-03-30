@@ -1,0 +1,5 @@
+flask
+gunicorn
+ultralytics
+opencv-python-headless
+requests
